@@ -1,0 +1,38 @@
+name: CI
+
+# The server's tests and the check that src/generated is what the engine's netplay contract
+# (the pinned engine submodule) generates.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Tests
+        run: node --test
+
+      - name: Generated types match the netplay contract
+        run: >-
+          python3 -B engine/packages/tooling/codegen/netplay.py ts
+          --schema engine/packages/protocol/netplay.yaml --out src/generated/netplay.ts --check

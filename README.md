@@ -1,7 +1,7 @@
 # Versus signaling server
 
 A Cloudflare Worker with one Durable Object per room that introduces the players of the online versus and co-op
-(`apps/docs/modules/game/versus.md`): it relays the WebRTC offer, answer and candidates until the games open their
+([versus in the engine docs](https://indie-modding-games.github.io/dw-engine/modules/game/versus)): it relays the WebRTC offer, answer and candidates until the games open their
 direct connection, lists public rooms in a directory and hands out TURN relays. TypeScript with no dependencies.
 
 ## Public files
@@ -24,7 +24,7 @@ host ──WebSocket /v1/host──►  room K7Q2  ◄──WebSocket /v1/join/K
 ## What it is
 
 A Cloudflare Worker with one Durable Object per room that introduces the two players of the online versus
-(`apps/docs/modules/game/versus.md`). It is only a go-between while the two games connect: the host creates a room and gets
+([versus in the engine docs](https://indie-modding-games.github.io/dw-engine/modules/game/versus)). It is only a go-between while the two games connect: the host creates a room and gets
 a four-character code, the guest types it in, and the server relays the WebRTC offer, answer and candidates between
 the two until they open their direct connection. Then it closes the room; the match does not go through the server.
 Public rooms are also listed in a directory (one more Durable Object) that games read to find a room, and with TURN
@@ -153,11 +153,10 @@ Turning it on:
    for example `dwe-versus`). It shows the key's **Turn Token ID** and its **API Token** (shown once: copy it then).
 2. Manage Account > Account API Tokens (or My Profile > API Tokens) > Create Token > Custom token: one permission,
    Account > **Account Analytics** > Read, for this account only. Copy the token.
-3. Store the four secrets in the Worker, from this folder, with the same account (`CLOUDFLARE_ACCOUNT_ID` and a token
+3. Store the four secrets in the Worker, from the repository's root, with the same account (`CLOUDFLARE_ACCOUNT_ID` and a token
    that may edit Workers):
 
    ```sh
-   cd apps/versus-signal
    npx wrangler secret put TURN_KEY_ID            # the Turn Token ID
    npx wrangler secret put TURN_KEY_API_TOKEN     # the TURN key's API Token
    npx wrangler secret put TURN_ANALYTICS_TOKEN   # the Account Analytics read token
@@ -171,42 +170,61 @@ Turning it on:
 5. Check it: `curl https://<server>/v1/info` now lists `relay`, and a room's `room`/`joined` messages carry
    `iceServers`. The game offers "relay only" in the online profile either way; with it on and no relay it says so.
 
-Secrets live in the Worker, not in `wrangler.toml` or the repository: `wrangler deploy` (and so the Signal server
+Secrets live in the Worker, not in `wrangler.toml` or the repository: `wrangler deploy` (and so the Deploy
 workflow) keeps them, so the workflow needs no change. To turn TURN off, `npx wrangler secret delete TURN_KEY_ID`
 (any one of the four is enough). A failing TURN service or analytics query is logged and the rooms go on without relay.
 
-The game's client is in `packages/engine/net/signal.hpp` (protocol), `room_session.hpp` (a room's phase and the host's
+The game's client is in dw-engine's `packages/engine/net/signal.hpp` (protocol), `room_session.hpp` (a room's phase and the host's
 notices) and `rtc_peer_link.hpp` (WebRTC with libdatachannel).
 
 ## Tests
 
 ```sh
-cd apps/versus-signal && node --test     # Node 22.18 or later: runs the TypeScript without compiling it
+git submodule update --init   # the engine: the netplay contract and the lobby transcript
+node --test                   # Node 22.18 or later: runs the TypeScript without compiling it
+python3 -B engine/packages/tooling/codegen/netplay.py ts --schema engine/packages/protocol/netplay.yaml \
+  --out src/generated/netplay.ts --check   # src/generated matches the contract
 ```
 
 `test/room.test.ts` tests the rooms with fake sockets and state; `test/worker.test.ts`, the Worker's routes;
 `test/directory.test.ts`, the directory, its limits and expiry; `test/protocol.test.ts`, the whole server over a fake
 Workers runtime (public rooms, the host's notices, the limits and TURN with the API faked); `test/turn.test.ts`, the
 TURN spending guard (cap, missing token, analytics errors and timeout, the cached reading); `test/lobby.test.ts`, a
-co-op lobby of four recorded as the transcript the game's client replays (`packages/testing/support/signal`, see
-`apps/docs/modules/tests/support.md`). The game
+co-op lobby of four recorded as the transcript the game's client replays (`engine/packages/testing/support/signal`, see
+[test support](https://indie-modding-games.github.io/dw-engine/modules/tests/support)). The game
 has its own fake in-memory server (`packages/engine/net/tests/fake_signal_server.hpp`) with the same rules, with which
 two real libdatachannel peers connect in a test with no network.
 
 ## Deploying it
 
 It is deployed at `wss://dwe-versus-signal.regamelabs.workers.dev`. `wrangler.toml` holds no account, route or secrets;
-the Signal server workflow (`.github/workflows/signal.yml`) deploys it when a change to it lands on main, or by hand
-from Actions. By hand, with your own account:
+the Deploy workflow (`.github/workflows/deploy.yml`) deploys it only when run by hand from Actions. By hand, with your own account:
 
 ```sh
-cd apps/versus-signal
 npx wrangler dev            # local: ws://localhost:8787
 npx wrangler deploy         # with the account and route that apply
 ```
 
-and put the address (`wss://…`) in `packages/content/packs/game/versus/network.yaml` (`signal_server`), or give it to the game
+and put the address (`wss://…`) in dw-engine's `packages/content/packs/game/versus/network.yaml` (`signal_server`), or give it to the game
 with `--versus-server wss://…` to try it. With no address the game says no server is set up.
 
 Deploying adds the two rate limit bindings and the `TURN_MONTHLY_CAP_GB` var of `wrangler.toml` (no cost). TURN stays
 off until its four secrets are set (above).
+
+## Repository setup
+
+The server lived in [dw-engine](https://github.com/Indie-Modding-Games/dw-engine) under `apps/versus-signal` and moved
+here with its history. The deployed Worker (`dwe-versus-signal`) and its secrets are untouched by the move: the game
+keeps the same address. Before the first deploy from this repository, set in its GitHub settings:
+
+- secret `CLOUDFLARE_API_TOKEN`: a Cloudflare token that may edit Workers on the account that runs the Worker;
+- variable `CLOUDFLARE_ACCOUNT_ID`: that account's id.
+
+The TURN secrets stay in the Worker itself ("TURN relay" above). `engine` is dw-engine pinned as a submodule: the netplay
+contract that `src/generated` comes from and the lobby transcript the game's client replays. Move it to a newer engine
+commit when the protocol changes, regenerate with the `netplay.py ts` command above without `--check`, and run the tests.
+`DWE_UPDATE_TRANSCRIPT=1 node --test test/lobby.test.ts` writes the transcript into the submodule: commit it in dw-engine.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { connect, FakeWs, gone, say, server, type Server, type SocketEvent } from "./support/workers.ts";
 
-const TRANSCRIPT = new URL("../../../packages/testing/support/signal/lobby-transcript.json", import.meta.url);
+const TRANSCRIPT = new URL("../engine/packages/testing/support/signal/lobby-transcript.json", import.meta.url);
 const NOW = 1_700_000_000_000;
 const COMPAT = "coop-1.2.0-0123456789abcdef";
 const HOST_QUERY = `public=1&seats=4&name=Mika&icon=egg&compat=${COMPAT}&mode=campaign`;

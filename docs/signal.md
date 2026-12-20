@@ -1,12 +1,12 @@
 # versus-signal
 
-The signaling server for [online versus](../game/versus.md): a Cloudflare Worker with one Durable Object per
-room (`apps/versus-signal`, TypeScript with no dependencies). It only introduces the two players: it forwards the
+The signaling server for [online versus](https://indie-modding-games.github.io/dw-engine/modules/game/versus): a Cloudflare Worker with one Durable Object per
+room (this repository, TypeScript with no dependencies). It only introduces the two players: it forwards the
 WebRTC offer, answer and candidates between them until they open their direct connection, and closes the room. The
 match does not go through it.
 
 Full protocol, tests and how to deploy it: the
-[server README](https://github.com/Indie-Modding-Games/dw-engine/blob/main/apps/versus-signal/README.md).
+[server README](../README.md).
 
 ```text
 host ──WebSocket /v1/host──►  room K7Q2  ◄──WebSocket /v1/join/K7Q2── guest
@@ -88,15 +88,15 @@ Cloudflare does not answer, rooms connect directly (STUN) exactly as before. Set
 
 ## Status
 
-Deployed on Cloudflare (Workers with Durable Objects) at `wss://dwe-versus-signal.regamelabs.workers.dev`, the address that `packages/content/packs/game/versus/network.yaml` carries (`signal_server`). `wrangler.toml` carries no account, route or
-secrets: the Signal server workflow (`.github/workflows/signal.yml`) deploys it when a change to it lands on main, or by
-hand from Actions. To work on it, run `npx wrangler dev` in `apps/versus-signal` and start the game with
+Deployed on Cloudflare (Workers with Durable Objects) at `wss://dwe-versus-signal.regamelabs.workers.dev`, the address that dw-engine's `packages/content/packs/game/versus/network.yaml` carries (`signal_server`). `wrangler.toml` carries no account, route or
+secrets: the Deploy workflow (`.github/workflows/deploy.yml`) deploys it only when run by hand from Actions. To work on
+it, run `npx wrangler dev` in the repository's root and start the game with
 `--versus-server ws://localhost:8787`; versus and co-op both take that address. The secrets for TURN persist across
 deploys, so the workflow does not change for them.
 
 ## Tests
 
-`node --test` in `apps/versus-signal` (Node 22.18 or later; in CI, in the launcher job): the rooms with fake sockets
+`node --test` in the repository's root (Node 22.18 or later; in CI, the `test` job): the rooms with fake sockets
 and state (pairing, forwarding, closing, expiry, full room, a code that does not exist, a guest who leaves), the
 Worker routes, the directory (listing, state notices, expiry, limits) and TURN with Cloudflare's API faked. The game tests its client against an in-memory server with the same rules
-([net](../engine/net.md#tests)).
+([net](https://indie-modding-games.github.io/dw-engine/modules/engine/net#tests)).

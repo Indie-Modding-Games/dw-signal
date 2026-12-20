@@ -1,13 +1,9 @@
-name: Signal server
+name: Deploy
 
-# Deploys apps/versus-signal (the online versus and co-op signaling server) to Cloudflare when a
-# change to it lands on main, or by hand (Actions > Signal server > Run workflow). Its tests run
-# first; the CI workflow already runs them on pull requests. The Cloudflare token and account come
-# from the repository's CLOUDFLARE_API_TOKEN secret and CLOUDFLARE_ACCOUNT_ID variable.
+# Deploys the signaling server to Cloudflare, only when run by hand (Actions > Deploy > Run
+# workflow). Its tests run first. The Cloudflare token and account come from the repository's
+# CLOUDFLARE_API_TOKEN secret and CLOUDFLARE_ACCOUNT_ID variable (README.md, "Deploying it").
 on:
-  push:
-    branches: [main]
-    paths: ['apps/versus-signal/**', '.github/workflows/signal.yml']
   workflow_dispatch:
 
 permissions:
@@ -20,11 +16,10 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: apps/versus-signal
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - uses: actions/setup-node@v4
         with:
